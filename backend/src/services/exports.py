@@ -1,11 +1,28 @@
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, Response
+from sqlalchemy import select
 
 from src.business.profile import PROFILE
 from src.config.settings import ARTIFACTS, Session
-from src.constants.workflow import Decision
-from src.services import reviews, runs
+from src.constants.workflow import IssueStatus
+from src.models.issuance import Issuance
+from src.services import runs
 from src.utils.csv_data import render_csv
+
+HANDOFF_COLUMNS = [
+    ("sample_id", "曲谱工单"),
+    ("score", "曲目名"),
+    ("score_width_mm", "曲谱宽幅 毫米"),
+    ("roll_id", "卷芯编号"),
+    ("roll_width_mm", "卷芯宽幅 毫米"),
+    ("need_m", "签单时校准上限 米"),
+    ("before_m", "扣减前余长 米"),
+    ("allocated_m", "本次占卷 米"),
+    ("after_m", "扣减后余长 米"),
+    ("reviewer", "签发人"),
+    ("issued_at", "签发时间"),
+]
+HANDOFF_KEYS = [key for key, _ in HANDOFF_COLUMNS]
 
 
 def result_keys():
@@ -25,18 +42,21 @@ def download(run_id):
 
 def signed_download(run_id):
     with Session() as db:
-        run = runs.require(db, run_id)
-        review = reviews.lookup(db, run_id)
-        if review is None or review.decision != Decision.APPROVE.value:
-            raise HTTPException(409, "复核员签发后才能下载交接单。")
-        selected = set(review.samples)
+        runs.require(db, run_id)
+        issuance = db.scalar(select(Issuance).where(Issuance.run_id == run_id))
+        if issuance is None or issuance.status != IssueStatus.ISSUED.value:
+            raise HTTPException(409, "完成签发占卷后才能下载领料单；待确认单请先重试成功。")
+        issued_at = issuance.updated_at.isoformat()
         rows = [
-            {**row, "reviewer": review.reviewer, "review_note": review.note}
-            for row in run.result["rows"] if row["sample_id"] in selected
+            {**row, "reviewer": issuance.reviewer, "issued_at": issued_at}
+            for row in issuance.snapshot
         ]
-        contents = render_csv(rows, result_keys() + ["reviewer", "review_note"], protect=True)
+        contents = render_csv(
+            rows, HANDOFF_KEYS, protect=True,
+            headers={key: label for key, label in HANDOFF_COLUMNS},
+        )
         return Response(
-            "\ufeff" + contents,
+            "﻿" + contents,
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{run_id}-handoff.csv"'},
         )

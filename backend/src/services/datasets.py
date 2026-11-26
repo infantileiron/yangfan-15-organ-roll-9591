@@ -6,6 +6,7 @@ from src.business.profile import PROFILE
 from src.config.settings import Session
 from src.models.dataset import Dataset
 from src.schemas.resources import dataset_view
+from src.services import inventory
 from src.services.audit import record
 from src.utils.csv_data import digest, parse_csv
 
@@ -37,6 +38,8 @@ def save_in(db, name, rows, author, audit=True):
         if existing is None:
             raise
         return existing, False
+    # 新数据版本才登记卷芯；幂等导入（相同校验和）不重复登记。
+    inventory.register_rolls(db, [row for row in rows if row["split"] == "待排"])
     if audit:
         record(db, author, "dataset_imported", item.id)
     return item, True

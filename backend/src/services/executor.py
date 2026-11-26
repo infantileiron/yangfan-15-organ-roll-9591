@@ -54,10 +54,11 @@ def verify_result(result):
     for row in result["rows"]:
         if not set(result_keys()).issubset(row) or row["sample_id"] in samples:
             raise ValueError("算法结果包含重复样本或缺少导出列。")
-        if not isinstance(row[chart], (float, int)) or not math.isfinite(row[chart]):
+        # 人工核料曲目没有有限上限（need_m 为 None），不参与图表与占卷。
+        if row[chart] is not None and (not isinstance(row[chart], (float, int)) or not math.isfinite(row[chart])):
             raise ValueError("算法结果包含无效的图表数值。")
         samples.add(row["sample_id"])
-    json.dumps(result, ensure_ascii=False, allow_nan=False)
+    json.dumps(result, allow_nan=False, ensure_ascii=False)
     return result
 
 

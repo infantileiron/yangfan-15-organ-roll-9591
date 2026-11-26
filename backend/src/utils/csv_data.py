@@ -63,10 +63,13 @@ def spreadsheet_safe(value):
     return value
 
 
-def render_csv(rows, keys, protect=False):
+def render_csv(rows, keys, protect=False, headers=None):
     target = io.StringIO(newline="")
     writer = csv.DictWriter(target, keys)
-    writer.writeheader()
+    if headers:
+        writer.writerow({key: headers.get(key, key) for key in keys})
+    else:
+        writer.writeheader()
     for row in rows:
         writer.writerow({key: spreadsheet_safe(row[key]) if protect else row[key] for key in keys})
     return target.getvalue()

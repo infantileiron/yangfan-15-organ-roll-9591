@@ -12,6 +12,7 @@ class Review(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"))
     decision: Mapped[str] = mapped_column(String(20))
+    issue_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     samples: Mapped[list] = mapped_column(JSON)
     note: Mapped[str] = mapped_column(Text)
     reviewer: Mapped[str] = mapped_column(String(160))

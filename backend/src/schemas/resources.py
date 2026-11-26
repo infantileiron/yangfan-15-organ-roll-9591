@@ -30,8 +30,25 @@ def run_view(run, include_result=False):
 def review_view(review):
     return {
         "id": review.id, "run_id": review.run_id, "decision": review.decision,
+        "issue_status": review.issue_status,
         "samples": review.samples, "note": review.note, "reviewer": review.reviewer,
         "created_at": utc(review.created_at),
+    }
+
+
+def issuance_view(issuance):
+    return {
+        "id": issuance.id, "run_id": issuance.run_id, "status": issuance.status,
+        "reviewer": issuance.reviewer, "note": issuance.note,
+        "snapshot": issuance.snapshot,
+        "created_at": utc(issuance.created_at), "updated_at": utc(issuance.updated_at),
+    }
+
+
+def roll_view(roll):
+    return {
+        "roll_id": roll.roll_id, "width_mm": roll.width_mm,
+        "starting_m": roll.starting_m, "remaining_m": roll.remaining_m,
     }
 
 
