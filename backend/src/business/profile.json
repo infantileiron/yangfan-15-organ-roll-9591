@@ -1,0 +1,50 @@
+{
+  "title": "槐音工坊·手摇风琴卷纸备料",
+  "subtitle": "按曲谱规格预测打孔卷的备料上限，并安排现卷续用或换卷。",
+  "team": "槐音机械乐器修造工坊，8 人，负责旅游演出用手摇风琴的纸卷重制。",
+  "workflow": "打孔员收到曲谱后按过去的同类曲目手算延米数，纸卷开工后才核对余料与宽幅。",
+  "pain_points": ["相同时长的曲目填补接带和重打成本不同。", "混用平均用量和备料上限，曲目在班次中途断料。", "看台账只有余长，容易把其他宽幅的卷纸分配给当前打孔机。"],
+  "upstream": "出谱台导出曲谱长度、纸速、拼接数与孔道数，纸料台登记卷芯号、宽幅与余长。",
+  "downstream": "备料组按同宽余卷的分配顺序发料，需额外取料的曲目从登记库存中找新卷。",
+  "labels": {"datasets": "曲谱备料底稿", "runs": "用纸估算", "results": "曲目用纸建议", "handoff": "打孔机领料单", "input": "曲谱批次", "action": "发卷建议"},
+  "algorithm": "带 L1 正则的线性分位数回归",
+  "method": "以曲长与纸速的乘积、接带数和孔道数为特征，仅在历史训练曲目上做标准化并拟合线性分位数。独立留出比较 Pinball Loss 与覆盖率。用预测分位数、理论走纸下限与 0.1 米向上取整计算预算，超出训练特征单列人工复核。待排曲目按输入次序扣减同一卷芯的可用长度并核对宽幅。",
+  "seed_name": "槐音_风琴曲谱备料_2026-11-25.csv",
+  "scenario": ["08:10 出谱台交出槐音_风琴曲谱备料_2026-11-25.csv。", "08:20 检查 96 个训练工单、24 个独立留出工单和 8 个待排曲目。", "08:30 仓管复核同一卷芯沿用同一实测余量。", "08:45 以 0.9 条件分位数估算用纸，核对独立留出覆盖率。", "09:00 HY-P01 占用 R-01 的部分余长，HY-P02 使用同一卷芯剩余长度重新判定。", "09:10 处理 HY-P03 的宽幅不符及 HY-P04 的超历史规格。", "09:35 复核员签发领料建议，打孔员再点验纸卷。"],
+  "columns": [
+    {"key": "sample_id", "label": "曲谱工单", "type": "text"},
+    {"key": "split", "label": "工单分组", "type": "text", "choices": ["训练", "留出", "待排"]},
+    {"key": "score", "label": "曲目名", "type": "text"},
+    {"key": "duration_s", "label": "走纸时长 秒", "type": "number", "min": 30, "max": 1200},
+    {"key": "speed_mm_s", "label": "纸速 毫米/秒", "type": "number", "min": 10, "max": 120},
+    {"key": "splice_count", "label": "接带数量", "type": "number", "min": 0, "max": 50},
+    {"key": "track_count", "label": "孔道数", "type": "number", "min": 10, "max": 80},
+    {"key": "score_width", "label": "目标宽幅 毫米", "type": "number", "min": 60, "max": 340},
+    {"key": "roll_id", "label": "卷芯编号", "type": "text", "optional": true},
+    {"key": "roll_width", "label": "实测纸卷宽幅 毫米", "type": "number", "min": 60, "max": 340, "optional": true},
+    {"key": "remaining_m", "label": "卷芯开工余量 米", "type": "number", "min": 0, "max": 1800, "optional": true},
+    {"key": "actual_m", "label": "工单实耗 米", "type": "number", "min": 0.1, "max": 500, "optional": true}
+  ],
+  "parameter": {"key": "quantile", "label": "条件分位数", "default": 0.9, "min": 0.5, "max": 0.99, "step": 0.01, "description": "以目标分位数估计备料量，分位数越高通常保留的余量越大。"},
+  "result_columns": [
+    {"key": "sample_id", "label": "曲谱工单"},
+    {"key": "score", "label": "曲目名"},
+    {"key": "roll_id", "label": "卷芯编号"},
+    {"key": "need_m", "label": "预算用纸 米"},
+    {"key": "before_m", "label": "分配前可用 米"},
+    {"key": "allocated_m", "label": "从现卷分配 米"},
+    {"key": "after_m", "label": "分配后可用 米"},
+    {"key": "decision", "label": "发卷建议"},
+    {"key": "reason", "label": "判定依据"}
+  ],
+  "chart": {"key": "need_m", "label": "各曲目预算用纸（米）"},
+  "verification": {
+    "path": "/api/domain/roll-allocation/{run_id}",
+    "assertions": [
+      {"sample_id": "HY-P01", "key": "decision", "value": "使用现卷"},
+      {"sample_id": "HY-P02", "key": "decision", "value": "余长不足"},
+      {"sample_id": "HY-P03", "key": "decision", "value": "换同宽纸卷"},
+      {"sample_id": "HY-P04", "key": "decision", "value": "人工核料"}
+    ]
+  }
+}
